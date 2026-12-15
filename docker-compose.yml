@@ -1,0 +1,46 @@
+services:
+  api:
+    build: .
+    environment:
+      DocuMind_DATA: /app/data
+      HF_HOME: /models
+      OFFLINE_MODE: "${OFFLINE_MODE:-false}"
+      EMBEDDING_BACKEND: "${EMBEDDING_BACKEND:-sentence_transformers}"
+      RERANK: "${RERANK:-true}"
+      COHERE_API_KEY: "${COHERE_API_KEY}"
+      COHERE_MODEL: "${COHERE_MODEL:-command-r-08-2024}"
+    volumes:
+      - data:/app/data
+      - hf:/models
+    ports: ["127.0.0.1:8000:8000"]
+
+  dashboard:
+    build: .
+    command: ["python", "-m", "streamlit", "run", "streamlit_app.py", "--server.address=0.0.0.0"]
+    environment:
+      DocuMind_API: http://api:8000
+    ports: ["127.0.0.1:8501:8501"]
+    depends_on: [api]
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus:/prometheus
+
+  grafana:
+    image: grafana/grafana:latest
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_PASSWORD:-DocuMind-local-change-me}"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+
+volumes:
+  data:
+  hf:
+  prometheus:
+  grafana:
